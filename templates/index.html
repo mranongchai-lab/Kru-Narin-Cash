@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Kru Narin Cash — ระบบจำลองการรับ-จ่ายเงินผ่าน QR Code</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <!-- Toast Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- ================= LOGIN VIEW ================= -->
+  <main id="login-view" class="auth-page hidden">
+    <div class="auth-card">
+      <div class="brand-hero">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="7" height="7" rx="1.5" />
+            <rect x="14" y="3" width="7" height="7" rx="1.5" />
+            <rect x="3" y="14" width="7" height="7" rx="1.5" />
+            <path d="M14 14h3v3h-3zM18 18h3v3h-3zM18 14h3M14 18v3" />
+          </svg>
+        </div>
+        <h1>Kru Narin Cash</h1>
+        <p>ระบบจำลองการรับ-จ่ายเงินผ่าน QR Code</p>
+      </div>
+
+      <form id="login-form" class="form-stack" autocomplete="on">
+        <div class="form-group">
+          <label for="login-username">ชื่อผู้ใช้ (Username)</label>
+          <input id="login-username" name="username" type="text" placeholder="เช่น admin หรือ student01" required autocomplete="username" />
+        </div>
+        <div class="form-group">
+          <label for="login-password">รหัสผ่าน (Password)</label>
+          <div class="input-with-btn">
+            <input id="login-password" name="password" type="password" placeholder="กรอกรหัสผ่าน" required autocomplete="current-password" />
+            <button type="button" class="icon-toggle-btn" id="toggle-login-pw" aria-label="แสดง/ซ่อนรหัสผ่าน">แสดง</button>
+          </div>
+        </div>
+        <div id="login-error" class="alert alert-error hidden"></div>
+        <button type="submit" class="btn btn-primary btn-lg btn-block" id="login-submit-btn">
+          เข้าสู่ระบบ
+        </button>
+      </form>
+
+      <details class="demo-hint">
+        <summary>บัญชีเริ่มต้นสำหรับทดสอบระบบ</summary>
+        <div class="demo-hint-body">
+          <div class="demo-row">
+            <span><strong>แอดมิน:</strong> <code>admin</code> / <code>admin1234</code></span>
+            <button type="button" class="chip-btn" data-fill-user="admin" data-fill-pass="admin1234">กรอก</button>
+          </div>
+          <div class="demo-row">
+            <span><strong>ผู้จ่าย (500 ฿):</strong> <code>student01</code> / <code>1234</code></span>
+            <button type="button" class="chip-btn" data-fill-user="student01" data-fill-pass="1234">กรอก</button>
+          </div>
+          <div class="demo-row">
+            <span><strong>ร้านค้า/ผู้รับ:</strong> <code>shop01</code> / <code>1234</code></span>
+            <button type="button" class="chip-btn" data-fill-user="shop01" data-fill-pass="1234">กรอก</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </main>
+
+  <!-- ================= MAIN APP SHELL ================= -->
+  <div id="app-view" class="app-shell hidden">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="topbar-brand">
+          <div class="brand-logo-sm" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+              <rect x="3" y="3" width="7" height="7" rx="1.5" />
+              <rect x="14" y="3" width="7" height="7" rx="1.5" />
+              <rect x="3" y="14" width="7" height="7" rx="1.5" />
+              <path d="M14 14h3v3h-3zM18 18h3v3h-3z" />
+            </svg>
+          </div>
+          <div>
+            <div class="topbar-title">Kru Narin Cash</div>
+            <div class="topbar-sub" id="topbar-user-label">กำลังโหลด...</div>
+          </div>
+        </div>
+
+        <nav class="topbar-nav" id="admin-nav-tabs">
+          <button type="button" class="nav-pill active" data-tab="wallet" id="tab-btn-wallet">กระเป๋าเงิน</button>
+          <button type="button" class="nav-pill hidden" data-tab="admin" id="tab-btn-admin">จัดการระบบ (Admin)</button>
+        </nav>
+
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-change-pw" title="เปลี่ยนรหัสผ่าน">รหัสผ่าน</button>
+          <button type="button" class="btn btn-outline-danger btn-sm" id="btn-logout">ออกจากระบบ</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- ================= WALLET SECTION ================= -->
+    <section id="wallet-section" class="wallet-container">
+      <!-- Balance Hero Card -->
+      <div class="balance-card">
+        <div class="balance-card-top">
+          <div>
+            <div class="account-name" id="wallet-display-name">-</div>
+            <div class="account-meta">
+              <span class="account-code-badge" id="wallet-account-code">KNC-0000</span>
+              <button type="button" class="copy-mini-btn" id="btn-copy-my-code">คัดลอกรหัส</button>
+            </div>
+          </div>
+          <div class="sync-pill" id="sync-status-pill" title="อัปเดตยอดเงินอัตโนมัติทุก 3 วินาที">
+            <span class="pulse-dot"></span> สด
+          </div>
+        </div>
+
+        <div class="balance-amount-block">
+          <div class="balance-label">ยอดเงินคงเหลือ</div>
+          <div class="balance-value" id="wallet-balance">฿ 0.00</div>
+        </div>
+
+        <div class="wallet-action-grid">
+          <button type="button" class="action-tile action-pay" id="btn-open-scan">
+            <span class="action-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2" />
+                <line x1="4" y1="12" x2="20" y2="12" />
+              </svg>
+            </span>
+            <span class="action-title">สแกนจ่าย QR</span>
+            <span class="action-sub">สแกนแล้วกรอกจำนวนเงิน</span>
+          </button>
+
+          <button type="button" class="action-tile action-receive" id="btn-open-my-qr">
+            <span class="action-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+                <path d="M14 14h2v2h-2zM18 14h3v3h-3zM14 18h3v3h-3zM19 19h2v2h-2z" />
+              </svg>
+            </span>
+            <span class="action-title">QR รับเงินของฉัน</span>
+            <span class="action-sub">ให้ผู้อื่นสแกนโอนเข้า</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Transaction History Card -->
+      <div class="panel-card">
+        <div class="panel-header">
+          <h2>ประวัติการรับ-จ่ายเงิน</h2>
+          <div class="panel-header-actions">
+            <div class="filter-group" id="wallet-tx-filters">
+              <button type="button" class="filter-chip active" data-filter="all">ทั้งหมด</button>
+              <button type="button" class="filter-chip" data-filter="in">เงินเข้า</button>
+              <button type="button" class="filter-chip" data-filter="out">เงินออก</button>
+            </div>
+            <button type="button" class="btn btn-ghost btn-xs" id="btn-refresh-wallet">รีเฟรช</button>
+          </div>
+        </div>
+        <div id="wallet-tx-list" class="tx-list">
+          <div class="empty-state">ยังไม่มีรายการธุรกรรม</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= ADMIN SECTION ================= -->
+    <section id="admin-section" class="admin-container hidden">
+      <!-- Stats Overview -->
+      <div class="kpi-grid">
+        <div class="kpi-card kpi-emerald">
+          <div class="kpi-label">ยอดเงินรวมในระบบ</div>
+          <div class="kpi-value" id="stat-total-balance">฿ 0.00</div>
+          <div class="kpi-sub">ยอดคงเหลือรวมทุกบัญชี</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">ผู้ใช้งานทั้งหมด</div>
+          <div class="kpi-value" id="stat-total-users">0</div>
+          <div class="kpi-sub" id="stat-active-users">ใช้งานอยู่ 0 บัญชี</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">ยอดโอนจ่ายผ่าน QR</div>
+          <div class="kpi-value" id="stat-transfer-volume">฿ 0.00</div>
+          <div class="kpi-sub" id="stat-transfer-count">ทั้งหมด 0 รายการ</div>
+        </div>
+        <div class="kpi-card">
+          <div class="kpi-label">ยอดเติมเงินโดยแอดมิน</div>
+          <div class="kpi-value" id="stat-topup-volume">฿ 0.00</div>
+          <div class="kpi-sub" id="stat-total-tx">ธุรกรรมรวม 0 รายการ</div>
+        </div>
+      </div>
+
+      <!-- User Management Card -->
+      <div class="panel-card">
+        <div class="panel-header wrap">
+          <div>
+            <h2>จัดการบัญชีผู้ใช้งาน & เติมเงิน</h2>
+            <p class="panel-sub">สร้าง User / รหัสผ่าน เพิ่มยอดเงิน หรือพิมพ์ QR Code รับเงินให้ผู้ใช้</p>
+          </div>
+          <div class="toolbar-row">
+            <input type="search" id="admin-user-search" class="search-input" placeholder="ค้นหาชื่อ, username, รหัส KNC..." />
+            <button type="button" class="btn btn-primary" id="btn-open-create-user">+ สร้างผู้ใช้ใหม่</button>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>ชื่อ-นามสกุล / ร้านค้า</th>
+                <th>Username</th>
+                <th>รหัสบัญชี QR</th>
+                <th>บทบาท</th>
+                <th>สถานะ</th>
+                <th class="text-right">ยอดเงินคงเหลือ</th>
+                <th class="text-right">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="admin-users-tbody">
+              <tr><td colspan="7" class="empty-cell">กำลังโหลดข้อมูล...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- System Transactions Card -->
+      <div class="panel-card">
+        <div class="panel-header wrap">
+          <div>
+            <h2>ประวัติธุรกรรมทั้งหมดในระบบ</h2>
+            <p class="panel-sub">ตรวจสอบการโอนจ่าย QR และการเติมเงินทั้งหมดแบบเรียลไทม์</p>
+          </div>
+          <div class="toolbar-row">
+            <select id="admin-tx-type" class="select-input">
+              <option value="">ทุกประเภท</option>
+              <option value="transfer">โอนจ่าย QR</option>
+              <option value="topup">แอดมินเติมเงิน</option>
+              <option value="deduct">แอดมินหักเงิน</option>
+            </select>
+            <input type="search" id="admin-tx-search" class="search-input" placeholder="ค้นหาเลขอ้างอิง, ชื่อ, หมายเหตุ..." />
+            <a href="/api/admin/transactions/export" class="btn btn-secondary" download>Export CSV</a>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>วัน-เวลา</th>
+                <th>เลขอ้างอิง</th>
+                <th>ประเภท</th>
+                <th>จากบัญชี</th>
+                <th>ไปยังบัญชี</th>
+                <th class="text-right">จำนวนเงิน</th>
+                <th>หมายเหตุ</th>
+              </tr>
+            </thead>
+            <tbody id="admin-tx-tbody">
+              <tr><td colspan="7" class="empty-cell">กำลังโหลดข้อมูล...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ================= MODAL: MY / USER QR CODE ================= -->
+  <div id="modal-qr" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3 id="qr-modal-title">QR Code รับเงิน</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-qr">&times;</button>
+      </div>
+      <div class="modal-body text-center">
+        <div class="qr-poster">
+          <div class="qr-poster-banner">
+            <span>Kru Narin Cash</span>
+            <small>สแกนเพื่อจ่ายเงิน</small>
+          </div>
+          <div id="qr-code-box" class="qr-code-box"></div>
+          <div class="qr-poster-name" id="qr-poster-name">-</div>
+          <div class="qr-poster-code" id="qr-poster-code">KNC-0000</div>
+          <div class="qr-poster-hint">QR บัญชีเปล่า • ผู้จ่ายกรอกจำนวนเงินเองหลังสแกน</div>
+        </div>
+        <div class="modal-actions-row">
+          <button type="button" class="btn btn-primary flex-1" id="btn-download-qr">บันทึกรูป QR</button>
+          <button type="button" class="btn btn-secondary flex-1" id="btn-copy-qr-code">คัดลอกรหัส</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: SCAN & PAY ================= -->
+  <div id="modal-scan" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-md">
+      <div class="modal-header">
+        <h3 id="scan-modal-title">สแกน QR Code เพื่อจ่ายเงิน</h3>
+        <button type="button" class="modal-close" id="btn-close-scan">&times;</button>
+      </div>
+      <div class="modal-body">
+        <!-- Step 1: Scan or Upload or Manual -->
+        <div id="scan-step-1">
+          <div id="camera-wrapper" class="camera-wrapper">
+            <div id="qr-reader" class="qr-reader"></div>
+            <div id="camera-fallback-notice" class="alert alert-info hidden"></div>
+          </div>
+
+          <div class="scan-alt-actions">
+            <label class="btn btn-secondary btn-block upload-qr-label" for="qr-file-input">
+              ถ่ายรูป / เลือกรูป QR Code
+            </label>
+            <input type="file" id="qr-file-input" accept="image/*" capture="environment" class="hidden" />
+          </div>
+
+          <div class="divider-text"><span>หรือกรอกรหัสบัญชีปลายทาง</span></div>
+
+          <form id="manual-lookup-form" class="inline-input-form">
+            <input type="text" id="manual-code-input" placeholder="เช่น KNC-1002 หรือ shop01" autocomplete="off" />
+            <button type="submit" class="btn btn-primary">ตรวจสอบ</button>
+          </form>
+          <div id="scan-error" class="alert alert-error hidden mt-sm"></div>
+        </div>
+
+        <!-- Step 2: Enter Amount & Confirm -->
+        <div id="scan-step-2" class="hidden">
+          <div class="recipient-preview">
+            <div class="avatar-circle" id="pay-recipient-avatar">S</div>
+            <div class="recipient-info">
+              <div class="recipient-label">โอนจ่ายไปยังบัญชี</div>
+              <div class="recipient-name" id="pay-recipient-name">-</div>
+              <div class="recipient-code" id="pay-recipient-code">KNC-0000</div>
+            </div>
+            <span class="verified-badge">ยืนยันแล้ว</span>
+          </div>
+
+          <div class="available-balance-bar">
+            <span>ยอดเงินคงเหลือของคุณ</span>
+            <strong id="pay-current-balance">฿ 0.00</strong>
+          </div>
+
+          <form id="confirm-pay-form" class="form-stack">
+            <div class="form-group">
+              <label for="pay-amount-input">จำนวนเงินที่ต้องการจ่าย (บาท)</label>
+              <div class="amount-input-wrap">
+                <span class="currency-prefix">฿</span>
+                <input
+                  type="number"
+                  id="pay-amount-input"
+                  step="0.01"
+                  min="0.01"
+                  inputmode="decimal"
+                  placeholder="0.00"
+                  required
+                />
+              </div>
+              <div class="quick-chips" id="pay-quick-amounts">
+                <button type="button" class="chip-btn" data-amt="10">฿10</button>
+                <button type="button" class="chip-btn" data-amt="20">฿20</button>
+                <button type="button" class="chip-btn" data-amt="50">฿50</button>
+                <button type="button" class="chip-btn" data-amt="100">฿100</button>
+                <button type="button" class="chip-btn" data-amt="500">฿500</button>
+              </div>
+              <div id="pay-remaining-preview" class="helper-text"></div>
+            </div>
+
+            <div class="form-group">
+              <label for="pay-note-input">หมายเหตุ (ไม่บังคับ)</label>
+              <input type="text" id="pay-note-input" maxlength="120" placeholder="เช่น ค่าอาหารกลางวัน, ซื้อสมุด" />
+            </div>
+
+            <div id="pay-error" class="alert alert-error hidden"></div>
+
+            <div class="modal-actions-row">
+              <button type="button" class="btn btn-secondary" id="btn-back-to-scan">สแกนใหม่</button>
+              <button type="submit" class="btn btn-primary btn-lg flex-1" id="btn-confirm-pay">ยืนยันจ่ายเงิน</button>
+            </div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: E-SLIP / RECEIPT ================= -->
+  <div id="modal-slip" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>หลักฐานการทำรายการ (E-Slip)</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-slip">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="slip-card" id="slip-content">
+          <div class="slip-status-icon" aria-hidden="true">✓</div>
+          <div class="slip-title" id="slip-title">ทำรายการสำเร็จ</div>
+          <div class="slip-datetime" id="slip-datetime">-</div>
+          <div class="slip-amount" id="slip-amount">฿ 0.00</div>
+
+          <div class="slip-divider"></div>
+
+          <div class="slip-rows">
+            <div class="slip-row">
+              <span>จากบัญชี</span>
+              <div class="slip-val">
+                <strong id="slip-from-name">-</strong>
+                <small id="slip-from-code">-</small>
+              </div>
+            </div>
+            <div class="slip-row">
+              <span>ไปยังบัญชี</span>
+              <div class="slip-val">
+                <strong id="slip-to-name">-</strong>
+                <small id="slip-to-code">-</small>
+              </div>
+            </div>
+            <div class="slip-row">
+              <span>เลขที่อ้างอิง</span>
+              <strong id="slip-ref" class="mono">-</strong>
+            </div>
+            <div class="slip-row" id="slip-note-row">
+              <span>หมายเหตุ</span>
+              <span id="slip-note">-</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-actions-row mt-md">
+          <button type="button" class="btn btn-secondary flex-1" id="btn-download-slip">บันทึกรูปสลิป</button>
+          <button type="button" class="btn btn-primary flex-1" data-close-modal="modal-slip">เสร็จสิ้น</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: ADMIN CREATE USER ================= -->
+  <div id="modal-create-user" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>สร้างบัญชีผู้ใช้งานใหม่</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-create-user">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="create-user-form" class="form-stack">
+          <div class="form-group">
+            <label for="cu-display-name">ชื่อ-นามสกุล / ชื่อร้านค้า *</label>
+            <input type="text" id="cu-display-name" required maxlength="80" placeholder="เช่น ด.ช.สมชาย ใจดี หรือ ร้านน้ำปั่น" />
+          </div>
+          <div class="form-group">
+            <label for="cu-username">ชื่อผู้ใช้ (Username) *</label>
+            <input type="text" id="cu-username" required minlength="3" maxlength="32" placeholder="ภาษาอังกฤษ/ตัวเลข เช่น std02" />
+          </div>
+          <div class="form-group">
+            <label for="cu-password">รหัสผ่าน (Password) *</label>
+            <div class="input-with-btn">
+              <input type="text" id="cu-password" required minlength="4" placeholder="อย่างน้อย 4 ตัวอักษร" />
+              <button type="button" class="icon-toggle-btn" id="btn-gen-pw">สุ่ม</button>
+            </div>
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="cu-role">บทบาท</label>
+              <select id="cu-role">
+                <option value="user">ผู้ใช้งานทั่วไป (User)</option>
+                <option value="admin">ผู้ดูแลระบบ (Admin)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="cu-initial-balance">ยอดเงินเริ่มต้น (บาท)</label>
+              <input type="number" id="cu-initial-balance" step="0.01" min="0" value="0" />
+            </div>
+          </div>
+          <div id="cu-error" class="alert alert-error hidden"></div>
+          <div class="modal-actions-row">
+            <button type="button" class="btn btn-secondary" data-close-modal="modal-create-user">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary flex-1" id="cu-submit-btn">สร้างบัญชี</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: ADMIN EDIT USER ================= -->
+  <div id="modal-edit-user" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>แก้ไขข้อมูลผู้ใช้งาน</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-edit-user">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="edit-user-form" class="form-stack">
+          <input type="hidden" id="eu-id" />
+          <div class="form-group">
+            <label>Username / รหัสบัญชี</label>
+            <input type="text" id="eu-readonly-meta" disabled />
+          </div>
+          <div class="form-group">
+            <label for="eu-display-name">ชื่อ-นามสกุล / ชื่อร้านค้า *</label>
+            <input type="text" id="eu-display-name" required maxlength="80" />
+          </div>
+          <div class="form-row-2">
+            <div class="form-group">
+              <label for="eu-role">บทบาท</label>
+              <select id="eu-role">
+                <option value="user">ผู้ใช้งานทั่วไป</option>
+                <option value="admin">ผู้ดูแลระบบ</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="eu-active">สถานะบัญชี</label>
+              <select id="eu-active">
+                <option value="1">เปิดใช้งาน</option>
+                <option value="0">ระงับชั่วคราว</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="eu-password">ตั้งรหัสผ่านใหม่ (เว้นว่างถ้าไม่เปลี่ยน)</label>
+            <input type="text" id="eu-password" minlength="4" placeholder="กรอกเฉพาะกรณีต้องการรีเซ็ตรหัสผ่าน" />
+          </div>
+          <div id="eu-error" class="alert alert-error hidden"></div>
+          <div class="modal-actions-row">
+            <button type="button" class="btn btn-secondary" data-close-modal="modal-edit-user">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary flex-1">บันทึกการแก้ไข</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: ADMIN TOPUP / ADJUST BALANCE ================= -->
+  <div id="modal-balance" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>เพิ่ม / ปรับยอดเงินผู้ใช้</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-balance">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="recipient-preview mb-md">
+          <div class="avatar-circle" id="bal-avatar">U</div>
+          <div class="recipient-info">
+            <div class="recipient-name" id="bal-name">-</div>
+            <div class="recipient-code" id="bal-meta">-</div>
+          </div>
+          <div class="text-right">
+            <div class="recipient-label">คงเหลือ</div>
+            <strong class="text-emerald" id="bal-current">฿ 0.00</strong>
+          </div>
+        </div>
+
+        <form id="balance-form" class="form-stack">
+          <input type="hidden" id="bal-user-id" />
+          <div class="segmented-control">
+            <label class="seg-option">
+              <input type="radio" name="bal-action" value="topup" checked />
+              <span>+ เพิ่มยอดเงิน (เติมเงิน)</span>
+            </label>
+            <label class="seg-option">
+              <input type="radio" name="bal-action" value="deduct" />
+              <span>- หักยอดเงิน</span>
+            </label>
+          </div>
+
+          <div class="form-group">
+            <label for="bal-amount">จำนวนเงิน (บาท) *</label>
+            <div class="amount-input-wrap">
+              <span class="currency-prefix">฿</span>
+              <input type="number" id="bal-amount" step="0.01" min="0.01" inputmode="decimal" placeholder="0.00" required />
+            </div>
+            <div class="quick-chips" id="bal-quick-amounts">
+              <button type="button" class="chip-btn" data-amt="20">+20</button>
+              <button type="button" class="chip-btn" data-amt="50">+50</button>
+              <button type="button" class="chip-btn" data-amt="100">+100</button>
+              <button type="button" class="chip-btn" data-amt="500">+500</button>
+              <button type="button" class="chip-btn" data-amt="1000">+1,000</button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="bal-note">หมายเหตุ</label>
+            <input type="text" id="bal-note" maxlength="120" placeholder="เช่น เติมเงินกิจกรรมห้องเรียน" />
+          </div>
+
+          <div id="bal-error" class="alert alert-error hidden"></div>
+          <div class="modal-actions-row">
+            <button type="button" class="btn btn-secondary" data-close-modal="modal-balance">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary flex-1" id="bal-submit-btn">ยืนยันเพิ่มยอดเงิน</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= MODAL: CHANGE OWN PASSWORD ================= -->
+  <div id="modal-change-pw" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h3>เปลี่ยนรหัสผ่านของฉัน</h3>
+        <button type="button" class="modal-close" data-close-modal="modal-change-pw">&times;</button>
+      </div>
+      <div class="modal-body">
+        <form id="change-pw-form" class="form-stack">
+          <div class="form-group">
+            <label for="cpw-current">รหัสผ่านปัจจุบัน</label>
+            <input type="password" id="cpw-current" required />
+          </div>
+          <div class="form-group">
+            <label for="cpw-new">รหัสผ่านใหม่ (อย่างน้อย 4 ตัวอักษร)</label>
+            <input type="password" id="cpw-new" required minlength="4" />
+          </div>
+          <div id="cpw-error" class="alert alert-error hidden"></div>
+          <div class="modal-actions-row">
+            <button type="button" class="btn btn-secondary" data-close-modal="modal-change-pw">ยกเลิก</button>
+            <button type="submit" class="btn btn-primary flex-1">บันทึกรหัสผ่านใหม่</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Local Vendor Libraries (Work 100% Offline on LAN) -->
+  <script src="/static/vendor/qrcode.min.js"></script>
+  <script src="/static/vendor/html5-qrcode.min.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

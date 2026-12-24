@@ -957,13 +957,6 @@ document.addEventListener('DOMContentLoaded', () => {
     $('toggle-login-pw').textContent = isPw ? 'ซ่อน' : 'แสดง';
   });
 
-  document.querySelectorAll('[data-fill-user]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      $('login-username').value = btn.dataset.fillUser;
-      $('login-password').value = btn.dataset.fillPass;
-    });
-  });
-
   // Topbar navigation & logout
   $('tab-btn-wallet').addEventListener('click', () => switchTab('wallet'));
   $('tab-btn-admin').addEventListener('click', () => switchTab('admin'));
